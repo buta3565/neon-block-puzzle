@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Neon Block Puzzle</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+  body {
+    margin: 0; padding: 12px;
+    background: radial-gradient(circle at top, #151b36 0%, #090b14 80%);
+    color: #fff;
+    font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    height: 100vh; overflow: hidden;
+  }
+  .top { width: 100%; max-width: 400px; display: flex; justify-content: space-between; align-items: center; }
+  .box {
+    background: #13182e; border: 1px solid rgba(0, 243, 255, 0.35);
+    border-radius: 12px; padding: 6px 14px; text-align: center;
+  }
+  .lbl { font-size: 11px; color: #8a94b8; letter-spacing: 1px; }
+  .val { font-size: 20px; font-weight: 800; color: #00f3ff; }
+  .icon-btn {
+    background: #13182e; border: 1px solid rgba(255,255,255,0.2);
+    color: #fff; border-radius: 12px; padding: 10px 14px; font-size: 16px; cursor: pointer;
+  }
+  h2 {
+    margin: 4px 0; font-size: 18px; font-weight: 800; letter-spacing: 2px;
+    color: #00f3ff; text-shadow: 0 0 12px rgba(0, 243, 255, 0.6);
+  }
+  #board-wrap {
+    padding: 8px; background: #121629; border-radius: 16px;
+    border: 2px solid rgba(0, 243, 255, 0.45);
+    box-shadow: 0 0 30px rgba(0, 243, 255, 0.15);
+  }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(10, 30px);
+    grid-template-rows: repeat(10, 30px);
+    gap: 3px;
+    background: #161b33;
+    padding: 6px;
+    border-radius: 10px;
+  }
+  .cell {
+    width: 30px; height: 30px; background: #222a4a; border-radius: 4px;
+    transition: transform 0.1s ease, background 0.1s ease;
+  }
+  .cell.clearing { animation: flash 0.25s ease-out; }
+  @keyframes flash {
+    0% { transform: scale(1.15); background: #ffffff; }
+    100% { transform: scale(0.2); opacity: 0; }
+  }
+  #tray {
+    width: 100%; max-width: 400px; height: 115px;
+    display: flex; justify-content: space-between; gap: 8px;
+  }
+  .slot {
+    flex: 1; background: rgba(19, 24, 46, 0.9);
+    border: 1px solid rgba(0, 243, 255, 0.25); border-radius: 12px;
+    display: flex; justify-content: center; align-items: center;
+  }
+  .piece { display: grid; gap: 2px; cursor: grab; padding: 8px; }
+  .pcell { width: 16px; height: 16px; border-radius: 3px; }
+  #ghost { position: fixed; pointer-events: none; display: grid; gap: 3px; z-index: 99; }
+  .modal {
+    position: fixed; inset: 0; background: rgba(5, 7, 15, 0.9);
+    display: none; flex-direction: column; justify-content: center; align-items: center;
+    z-index: 100; padding: 20px; text-align: center;
+  }
+  .modal-card {
+    background: #121629; border: 2px solid #00f3ff; border-radius: 20px;
+    padding: 24px; width: 100%; max-width: 330px;
+  }
+  .btn {
+    width: 100%; background: linear-gradient(90deg, #00f3ff, #00b8ff);
+    color: #05070f; border: none; padding: 14px;
+    font-size: 16px; font-weight: 800; border-radius: 12px; cursor: pointer; margin-top: 12px;
+  }
+  .btn.sec { background: #232b4d; color: #fff; }
+  .theme-row {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #1a213d; padding: 10px 14px; border-radius: 10px; margin-top: 10px;
+  }
+  #combo {
+    position: fixed; top: 16%; font-size: 26px; font-weight: 900; color: #ffd700;
+    text-shadow: 0 0 15px rgba(255,215,0,0.8); pointer-events: none; opacity: 0; transition: 0.3s;
+  }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="box"><div class="lbl">SCORE</div><div class="val" id="sc">0</div></div>
+  <div class="box"><div class="lbl">BEST</div><div class="val" id="bs">0</div></div>
+  <div class="box"><div class="lbl">GEMS</div><div class="val" id="gm" style="color:#ffd700">20</div></div>
+  <button class="icon-btn" onclick="openThemes()">🎨</button>
+</div>
+
+<h2>NEON BLOCK PUZZLE</h2>
+<div id="board-wrap"><div id="board"></div></div>
+
+<div id="tray">
+  <div class="slot" id="s0"></div>
+  <div class="slot" id="s1"></div>
+  <div class="slot" id="s2"></div>
+</div>
+
+<div id="ghost"></div>
+<div id="combo">COMBO!</div>
+
+<div class="modal" id="over">
+  <div class="modal-card">
+    <h1 style="margin:0 0 8px; color:#ff007f; font-size:26px;">NO MOVES LEFT</h1>
+    <p id="fsc" style="font-size:18px; color:#8a94b8;"></p>
+    <button class="btn" onclick="resetGame()">PLAY AGAIN</button>
+  </div>
+</div>
+
+<div class="modal" id="themes">
+  <div class="modal-card">
+    <h2 style="margin:0 0 12px;">NEON THEMES</h2>
+    <div class="theme-row"><span>Cyber Neon</span><button class="icon-btn" onclick="setTheme('neon', 0)">ACTIVE</button></div>
+    <div class="theme-row"><span>Royal Gold (50 💎)</span><button class="icon-btn" id="bgold" onclick="setTheme('gold', 50)">50 💎</button></div>
+    <div class="theme-row"><span>Synthwave (100 💎)</span><button class="icon-btn" id="bsynth" onclick="setTheme('synth', 100)">100 💎</button></div>
+    <button class="btn sec" onclick="closeThemes()">CLOSE</button>
+  </div>
+</div>
+
+<script>
+  var score = 0;
+  var best = Number(localStorage.getItem('nbp_b') || 0);
+  var gems = Number(localStorage.getItem('nbp_g') || 20);
+  var unlocked = localStorage.getItem('nbp_u') || 'neon';
+  var curTheme = localStorage.getItem('nbp_t') || 'neon';
+  var board = document.getElementById('board');
+  var ghost = document.getElementById('ghost');
+  var dragIdx = -1;
+  var dragShape = '';
+  var dragColor = '';
+
+  var palettes = {
+    neon: ['#00f3ff', '#ff007f', '#00ff87', '#b829ff', '#ff9900'],
+    gold: ['#ffd700', '#ffaa00', '#fff07c', '#ff6b00', '#e5c100'],
+    synth: ['#ff2a85', '#ff7b00', '#9d4edd', '#00bbf9', '#f15bb5']
+  };
+
+  var shapes = [
+    '1', '11', '1/1', '111', '1/1/1', '1111', '1/1/1/1',
+    '11/11', '111/111/111', '10/10/11', '01/01/11',
+    '11/10/10', '11/01/01', '111/010', '010/111'
+  ];
+  var trayShapes = ['', '', ''];
+  var trayColors = ['', '', ''];
+
+  var audioCtx = null;
+  function beep(freq, dur, type) {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  for (var i = 0; i < 100; i++) {
+    var d = document.createElement('div');
+    d.className = 'cell';
+    d.dataset.c = '';
+    board.appendChild(d);
+  }
+
+  function cellAt(r, c) {
+    return board.children[r * 10 + c];
+  }
+
+  function updateStats() {
+    if (score > best) { best = score; localStorage.setItem('nbp_b', best); }
+    localStorage.setItem('nbp_g', gems);
+    document.getElementById('sc').innerText = score;
+    document.getElementById('bs').innerText = best;
+    document.getElementById('gm').innerText = gems;
+  }
+
+  function fillTray() {
+    var colors = palettes[curTheme] || palettes.neon;
+    for (var i = 0; i < 3; i++) {
+      trayShapes[i] = shapes[Math.floor(Math.random() * shapes.length)];
+      trayColors[i] = colors[Math.floor(Math.random() * colors.length)];
+      drawSlot(i);
+    }
+  }
+
+  function drawSlot(idx) {
+    var slot = document.getElementById('s' + idx);
+    slot.innerHTML = '';
+    var sh = trayShapes[idx];
+    var cl = trayColors[idx];
+    if (!sh) return;
+    var rows = sh.split('/');
+    var cols = rows[0].length;
+    var wrap = document.createElement('div');
+    wrap.className = 'piece';
+    wrap.style.gridTemplateColumns = 'repeat(' + cols + ', 16px)';
+    for (var r = 0; r < rows.length; r++) {
+      for (var c = 0; c < cols; c++) {
+        var box = document.createElement('div');
+        if (rows[r][c] === '1') {
+          box.className = 'pcell';
+          box.style.background = cl;
+          box.style.boxShadow = '0 0 6px ' + cl;
+        }
+        wrap.appendChild(box);
+      }
+    }
+    wrap.onpointerdown = function(e) { startDrag(e, idx); };
+    slot.appendChild(wrap);
+  }
+
+  function startDrag(e, idx) {
+    dragIdx = idx;
+    dragShape = trayShapes[idx];
+    dragColor = trayColors[idx];
+    if (!dragShape) return;
+    beep(320, 0.08, 'sine');
+    document.getElementById('s' + idx).style.opacity = '0.3';
+    var rows = dragShape.split('/');
+    var cols = rows[0].length;
+    ghost.innerHTML = '';
+    ghost.style.gridTemplateColumns = 'repeat(' + cols + ', 30px)';
+    for (var r = 0; r < rows.length; r++) {
+      for (var c = 0; c < cols; c++) {
+        var box = document.createElement('div');
+        box.style.width = '30px';
+        box.style.height = '30px';
+        box.style.borderRadius = '4px';
+        if (rows[r][c] === '1') {
+          box.style.background = dragColor;
+          box.style.boxShadow = '0 0 10px ' + dragColor;
+        }
+        ghost.appendChild(box);
+      }
+    }
+    moveGhost(e.clientX, e.clientY);
+  }
+
+  function moveGhost(x, y) {
+    ghost.style.left = (x - 30) + 'px';
+    ghost.style.top = (y - 95) + 'px';
+  }
+
+  window.onpointermove = function(e) {
+    if (dragIdx !== -1) moveGhost(e.clientX, e.clientY);
+  };
+
+  function canPut(sh, sr, sc) {
+    var rows = sh.split('/');
+    var cols = rows[0].length;
+    for (var r = 0; r < rows.length; r++) {
+      for (var c = 0; c < cols; c++) {
+        if (rows[r][c] === '1') {
+          var nr = sr + r, nc = sc + c;
+          if (nr < 0 || nr >= 10 || nc < 0 || nc >= 10) return false;
+          if (cellAt(nr, nc).dataset.c !== '') return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  window.onpointerup = function() {
+    if (dragIdx === -1) return;
+    var bRect = board.getBoundingClientRect();
+    var gRect = ghost.getBoundingClientRect();
+    var c = Math.round((gRect.left - bRect.left - 6) / 33);
+    var r = Math.round((gRect.top - bRect.top - 6) / 33);
+    document.getElementById('s' + dragIdx).style.opacity = '1';
+    ghost.innerHTML = '';
+
+    if (canPut(dragShape, r, c)) {
+      var rows = dragShape.split('/');
+      var cols = rows[0].length;
+      var cnt = 0;
+      for (var rr = 0; rr < rows.length; rr++) {
+        for (var cc = 0; cc < cols; cc++) {
+          if (rows[rr][cc] === '1') {
+            var el = cellAt(r + rr, c + cc);
+            el.dataset.c = dragColor;
+            el.style.background = dragColor;
+            el.style.boxShadow = '0 0 8px ' + dragColor;
+            cnt++;
+          }
+        }
+      }
+      score += cnt * 10;
+      beep(440, 0.09, 'sine');
+      trayShapes[dragIdx] = '';
+      drawSlot(dragIdx);
+      clearLines();
+      if (trayShapes.join('') === '') fillTray();
+      updateStats();
+      checkOver();
+    }
+    dragIdx = -1;
+  };
+
+  function clearLines() {
+    var fullR = [];
+    var fullC = [];
+    for (var r = 0; r < 10; r++) {
+      var ok = true;
+      for (var c = 0; c < 10; c++) if (cellAt(r, c).dataset.c === '') ok = false;
+      if (ok) fullR.push(r);
+    }
+    for (var c = 0; c < 10; c++) {
+      var ok = true;
+      for (var r = 0; r < 10; r++) if (cellAt(r, c).dataset.c === '') ok = false;
+      if (ok) fullC.push(c);
+    }
+    var tot = fullR.length + fullC.length;
+    if (tot > 0) {
+      for (var i = 0; i < fullR.length; i++) {
+        for (var c = 0; c < 10; c++) wipe(fullR[i], c);
+      }
+      for (var i = 0; i < fullC.length; i++) {
+        for (var r = 0; r < 10; r++) wipe(r, fullC[i]);
+      }
+      score += tot * 100 * tot;
+      gems += tot * 5;
+      beep(660, 0.18, 'triangle');
+      if (tot > 1) {
+        var cb = document.getElementById('combo');
+        cb.innerText = 'COMBO x' + tot + '! +' + (tot * 5) + ' 💎';
+        cb.style.opacity = '1';
+        setTimeout(function() { cb.style.opacity = '0'; }, 900);
+      }
+    }
+  }
+
+  function wipe(r, c) {
+    var el = cellAt(r, c);
+    el.dataset.c = '';
+    el.style.background = '#222a4a';
+    el.style.boxShadow = 'none';
+  }
+
+  function checkOver() {
+    for (var i = 0; i < 3; i++) {
+      var sh = trayShapes[i];
+      if (!sh) continue;
+      for (var r = 0; r < 10; r++) {
+        for (var c = 0; c < 10; c++) {
+          if (canPut(sh, r, c)) return;
+        }
+      }
+    }
+    beep(160, 0.35, 'sawtooth');
+    document.getElementById('fsc').innerText = 'Final Score: ' + score;
+    document.getElementById('over').style.display = 'flex';
+  }
+
+  function resetGame() {
+    for (var r = 0; r < 10; r++) for (var c = 0; c < 10; c++) wipe(r, c);
+    score = 0;
+    document.getElementById('over').style.display = 'none';
+    fillTray();
+    updateStats();
+  }
+
+  function openThemes() {
+    document.getElementById('bgold').innerText = unlocked.indexOf('gold') !== -1 ? (curTheme === 'gold' ? 'ACTIVE' : 'SELECT') : '50 💎';
+    document.getElementById('bsynth').innerText = unlocked.indexOf('synth') !== -1 ? (curTheme === 'synth' ? 'ACTIVE' : 'SELECT') : '100 💎';
+    document.getElementById('themes').style.display = 'flex';
+  }
+  function closeThemes() {
+    document.getElementById('themes').style.display = 'none';
+  }
+  function setTheme(name, cost) {
+    if (unlocked.indexOf(name) === -1) {
+      if (gems < cost) { beep(180, 0.2, 'sine'); return; }
+      gems -= cost;
+      unlocked += ',' + name;
+      localStorage.setItem('nbp_u', unlocked);
+    }
+    curTheme = name;
+    localStorage.setItem('nbp_t', name);
+    updateStats();
+    openThemes();
+    fillTray();
+    beep(580, 0.15, 'sine');
+  }
+
+  updateStats();
+  fillTray();
+</script>
+</body>
+</html>
